@@ -1,0 +1,11 @@
+[project]
+name = "filebox-backend"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=6.0.2",
+    "django-cors-headers>=4.9.0",
+    "django-ninja>=1.5.3",
+    "django-simpleui>=2025.1",
+]

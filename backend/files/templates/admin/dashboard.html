@@ -1,0 +1,300 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block content %}
+<style>
+.dashboard-container {
+    padding: 20px;
+}
+
+.stats-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.stat-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 12px;
+    padding: 24px;
+    color: white;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+}
+
+.stat-card:nth-child(2) {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    box-shadow: 0 4px 15px rgba(245, 87, 108, 0.3);
+}
+
+.stat-card:nth-child(3) {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    box-shadow: 0 4px 15px rgba(79, 172, 254, 0.3);
+}
+
+.stat-card .stat-icon {
+    font-size: 36px;
+    margin-bottom: 10px;
+}
+
+.stat-card .stat-value {
+    font-size: 32px;
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+
+.stat-card .stat-label {
+    font-size: 14px;
+    opacity: 0.9;
+}
+
+.charts-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.chart-card {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+}
+
+.chart-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eee;
+}
+
+.chart-wrapper {
+    height: 300px;
+}
+
+.pie-chart-container {
+    max-width: 500px;
+    margin: 0 auto;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: #999;
+}
+
+.empty-state .empty-icon {
+    font-size: 48px;
+    margin-bottom: 15px;
+}
+
+.empty-state p {
+    font-size: 16px;
+}
+</style>
+
+<div class="dashboard-container">
+    {% if total_files > 0 %}
+    <div class="stats-cards">
+        <div class="stat-card">
+            <div class="stat-icon">📁</div>
+            <div class="stat-value">{{ total_files }}</div>
+            <div class="stat-label">文件总数</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">💾</div>
+            <div class="stat-value">{% if total_size_gb >= 1 %}{{ total_size_gb|floatformat:2 }} GB{% else %}{{ total_size_mb|floatformat:2 }} MB{% endif %}</div>
+            <div class="stat-label">总存储大小</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">📊</div>
+            <div class="stat-value">{% if total_files > 0 %}{{ total_size_mb|floatformat:2 }} MB{% else %}0 MB{% endif %}</div>
+            <div class="stat-label">平均文件大小</div>
+        </div>
+    </div>
+
+    <div class="charts-container">
+        <div class="chart-card">
+            <div class="chart-title">📅 每日上传趋势</div>
+            <div class="chart-wrapper" id="uploadTrendChart"></div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title">📦 每日上传大小 (MB)</div>
+            <div class="chart-wrapper" id="sizeTrendChart"></div>
+        </div>
+    </div>
+
+    <div class="charts-container">
+        <div class="chart-card">
+            <div class="chart-title">🗂️ 文件大小分布</div>
+            <div class="chart-wrapper pie-chart-container" id="sizeDistributionChart"></div>
+        </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">📭</div>
+        <p>暂无文件数据</p>
+        <p style="font-size: 14px; margin-top: 10px;">上传文件后将在此显示统计图表</p>
+    </div>
+    {% endif %}
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script>
+{% if total_files > 0 %}
+var dateLabels = {{ date_labels|safe }};
+var fileCounts = {{ file_counts|safe }};
+var fileSizes = {{ file_sizes|safe }};
+var sizeDistLabels = {{ size_distribution_labels|safe }};
+var sizeDistValues = {{ size_distribution_values|safe }};
+
+var uploadTrendChart = echarts.init(document.getElementById('uploadTrendChart'));
+uploadTrendChart.setOption({
+    tooltip: {
+        trigger: 'axis',
+        axisPointer: {
+            type: 'shadow'
+        }
+    },
+    grid: {
+        left: '3%',
+        right: '4%',
+        bottom: '3%',
+        containLabel: true
+    },
+    xAxis: {
+        type: 'category',
+        data: dateLabels,
+        axisLabel: {
+            rotate: 45
+        }
+    },
+    yAxis: {
+        type: 'value',
+        name: '文件数量'
+    },
+    series: [{
+        name: '上传文件数',
+        type: 'bar',
+        data: fileCounts,
+        itemStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: '#667eea' },
+                { offset: 1, color: '#764ba2' }
+            ])
+        },
+        emphasis: {
+            itemStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                    { offset: 0, color: '#764ba2' },
+                    { offset: 1, color: '#667eea' }
+                ])
+            }
+        }
+    }]
+});
+
+var sizeTrendChart = echarts.init(document.getElementById('sizeTrendChart'));
+sizeTrendChart.setOption({
+    tooltip: {
+        trigger: 'axis',
+        formatter: '{b}<br/>上传大小: {c} MB'
+    },
+    grid: {
+        left: '3%',
+        right: '4%',
+        bottom: '3%',
+        containLabel: true
+    },
+    xAxis: {
+        type: 'category',
+        data: dateLabels,
+        axisLabel: {
+            rotate: 45
+        }
+    },
+    yAxis: {
+        type: 'value',
+        name: '大小 (MB)'
+    },
+    series: [{
+        name: '上传大小',
+        type: 'line',
+        data: fileSizes,
+        smooth: true,
+        lineStyle: {
+            width: 3,
+            color: '#f5576c'
+        },
+        areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: 'rgba(245, 87, 108, 0.3)' },
+                { offset: 1, color: 'rgba(245, 87, 108, 0.05)' }
+            ])
+        },
+        itemStyle: {
+            color: '#f5576c'
+        }
+    }]
+});
+
+var sizeDistChart = echarts.init(document.getElementById('sizeDistributionChart'));
+sizeDistChart.setOption({
+    tooltip: {
+        trigger: 'item',
+        formatter: '{b}: {c} 个文件 ({d}%)'
+    },
+    legend: {
+        orient: 'vertical',
+        left: 'left',
+        top: 'center'
+    },
+    series: [{
+        name: '文件大小分布',
+        type: 'pie',
+        radius: ['40%', '70%'],
+        center: ['60%', '50%'],
+        avoidLabelOverlap: false,
+        itemStyle: {
+            borderRadius: 10,
+            borderColor: '#fff',
+            borderWidth: 2
+        },
+        label: {
+            show: false,
+            position: 'center'
+        },
+        emphasis: {
+            label: {
+                show: true,
+                fontSize: 16,
+                fontWeight: 'bold'
+            }
+        },
+        labelLine: {
+            show: false
+        },
+        data: sizeDistLabels.map(function(label, index) {
+            var colors = ['#667eea', '#f5576c', '#4facfe', '#43e97b', '#fa709a'];
+            return {
+                value: sizeDistValues[index],
+                name: label,
+                itemStyle: {
+                    color: colors[index % colors.length]
+                }
+            };
+        })
+    }]
+});
+
+window.addEventListener('resize', function() {
+    uploadTrendChart.resize();
+    sizeTrendChart.resize();
+    sizeDistChart.resize();
+});
+{% endif %}
+</script>
+{% endblock %}
